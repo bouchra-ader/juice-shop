@@ -1,0 +1,35 @@
+name: OWASP Top 10 Juice Shop Scan
+
+on:
+  push:
+    branches: ["master", "main"]
+  workflow_dispatch:
+
+jobs:
+  owasp-security-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Telecharger le code du projet
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: 2. Scanner les mots de passe caches (Gitleaks - OWASP A02/A07)
+        uses: gitleaks/gitleaks-action@v3
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 3. Scanner le code pour failles OWASP (Semgrep - OWASP A01 a A10)
+        run: |
+          pip install semgrep
+          semgrep scan --config p/owasp-top-ten .
+
+      - name: 4. Scanner les librairies obsoletes (Trivy - OWASP A06)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          severity: "HIGH,CRITICAL"
+          exit-code: "1"
